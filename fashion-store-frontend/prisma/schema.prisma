@@ -1,0 +1,599 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  Pending
+  Confirmed
+  Processing
+  Shipped
+  Completed
+  Cancelled
+  Returned
+}
+
+enum PaymentMethod {
+  Cash
+  BankTransfer
+  EWallet
+  Card
+}
+
+enum PaymentStatus {
+  Unpaid
+  Paid
+  Refunded
+}
+
+enum PurchaseOrderStatus {
+  Draft
+  Sent
+  Confirmed
+  Received
+  Cancelled
+}
+
+enum ReturnRequestStatus {
+  Pending
+  Approved
+  Rejected
+  Completed
+}
+
+enum AttendanceStatus {
+  Present
+  Late
+  Absent
+  HalfDay
+}
+
+enum LeaveStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+enum LeaveType {
+  Annual
+  Sick
+  Personal
+  Unpaid
+}
+
+enum PayrollStatus {
+  Draft
+  Processed
+  Paid
+  Cancelled
+}
+
+enum ScheduleStatus {
+  Scheduled
+  Confirmed
+  Swapped
+  Absent
+  Cancelled
+}
+
+enum KpiRank {
+  A
+  B
+  C
+  D
+}
+
+model User {
+  id               String          @id @default(cuid())
+  email            String          @unique
+  passwordHash     String
+  fullName         String?
+  phoneNumber      String?
+  membershipPoints Int             @default(0)
+  avatarUrl        String?
+  isActive         Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  roles            UserRole[]
+  refreshTokens    RefreshToken[]
+  addresses        UserAddress[]
+  wishlistItems    WishlistItem[]
+  orders           Order[]
+  notifications    Notification[]
+  reviews          ProductReview[]
+}
+
+model Role {
+  id    Int        @id @default(autoincrement())
+  name  String     @unique
+  users UserRole[]
+}
+
+model UserRole {
+  userId String
+  roleId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Category {
+  id               Int        @id @default(autoincrement())
+  name             String
+  slug             String     @unique
+  description      String?
+  imageUrl         String?
+  displayOrder     Int        @default(0)
+  isActive         Boolean    @default(true)
+  parentCategoryId Int?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  products         Product[]
+  parentCategory   Category?  @relation("CategoryTree", fields: [parentCategoryId], references: [id])
+  subCategories    Category[] @relation("CategoryTree")
+}
+
+model Supplier {
+  id             Int             @id @default(autoincrement())
+  name           String
+  contactPerson  String?
+  phone          String?
+  email          String?
+  address        String?
+  leadTimeDays   Int             @default(7)
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  products       Product[]
+  purchaseOrders PurchaseOrder[]
+}
+
+model Product {
+  id          Int             @id @default(autoincrement())
+  name        String
+  slug        String          @unique
+  description String?
+  imageUrl    String?
+  price       Decimal         @db.Decimal(18, 2)
+  stock       Int             @default(0)
+  isActive    Boolean         @default(true)
+  categoryId  Int?
+  supplierId  Int?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  category    Category?       @relation(fields: [categoryId], references: [id])
+  supplier    Supplier?       @relation(fields: [supplierId], references: [id])
+  images      ProductImage[]
+  skus        ProductSku[]
+  reviews     ProductReview[]
+  orderItems  OrderDetail[]
+  wishlist    WishlistItem[]
+}
+
+model ProductImage {
+  id           Int      @id @default(autoincrement())
+  productId    Int
+  imageUrl     String
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model ProductSku {
+  id                  Int                   @id @default(autoincrement())
+  productId           Int
+  sku                 String?
+  skuCode             String?               @unique
+  size                String?
+  color               String?
+  costPrice           Decimal?              @db.Decimal(18, 2)
+  sellingPrice        Decimal               @db.Decimal(18, 2)
+  priceOverride       Decimal?              @db.Decimal(18, 2)
+  stock               Int                   @default(0)
+  isActive            Boolean               @default(true)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  product             Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventory           Inventory[]
+  orderItems          OrderDetail[]
+  purchaseOrderDetail PurchaseOrderDetail[]
+}
+
+model Customer {
+  id            Int      @id @default(autoincrement())
+  fullName      String
+  phone         String?
+  email         String?
+  address       String?
+  loyaltyPoints Int      @default(0)
+  tier          Int      @default(1)
+  userId        String?  @unique
+  joinDate      DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Store {
+  id             Int             @id @default(autoincrement())
+  name           String
+  address        String?
+  phone          String?
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  orders         Order[]
+  inventory      Inventory[]
+  employees      Employee[]
+  purchaseOrders PurchaseOrder[]
+}
+
+model Order {
+  id             Int             @id @default(autoincrement())
+  orderCode      String          @unique
+  status         OrderStatus     @default(Pending)
+  paymentMethod  PaymentMethod   @default(Cash)
+  paymentStatus  PaymentStatus   @default(Unpaid)
+  subTotal       Decimal         @default(0) @db.Decimal(18, 2)
+  discountAmount Decimal         @default(0) @db.Decimal(18, 2)
+  totalAmount    Decimal         @default(0) @db.Decimal(18, 2)
+  pointsEarned   Int             @default(0)
+  note           String?
+  customerName   String?
+  phone          String?
+  address        String?
+  userId         String?
+  storeId        Int
+  voucherId      Int?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  user           User?           @relation(fields: [userId], references: [id])
+  store          Store           @relation(fields: [storeId], references: [id])
+  voucher        Voucher?        @relation(fields: [voucherId], references: [id])
+  items          OrderDetail[]
+  returns        ReturnRequest[]
+}
+
+model OrderDetail {
+  id              Int         @id @default(autoincrement())
+  orderId         Int
+  productId       Int?
+  productSkuId    Int?
+  quantity        Int
+  unitPrice       Decimal     @db.Decimal(18, 2)
+  subtotal        Decimal     @db.Decimal(18, 2)
+  discountPercent Decimal     @default(0) @db.Decimal(8, 2)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  order           Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product         Product?    @relation(fields: [productId], references: [id])
+  productSku      ProductSku? @relation(fields: [productSkuId], references: [id])
+}
+
+model Voucher {
+  id             Int        @id @default(autoincrement())
+  code           String     @unique
+  discountAmount Decimal    @db.Decimal(18, 2)
+  minOrderAmount Decimal    @default(0) @db.Decimal(18, 2)
+  expiryDate     DateTime
+  isActive       Boolean    @default(true)
+  maxUsageCount  Int        @default(100)
+  usedCount      Int        @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  orders         Order[]
+  campaigns      Campaign[]
+}
+
+model Inventory {
+  id               Int               @id @default(autoincrement())
+  quantityOnHand   Int               @default(0)
+  reorderPoint     Int               @default(10)
+  maxStockLevel    Int?              @default(200)
+  lastUpdated      DateTime          @default(now())
+  storeId          Int
+  productSkuId     Int
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  store            Store             @relation(fields: [storeId], references: [id])
+  productSku       ProductSku        @relation(fields: [productSkuId], references: [id])
+  stockAdjustments StockAdjustment[]
+
+  @@unique([storeId, productSkuId])
+}
+
+model StockAdjustment {
+  id               Int       @id @default(autoincrement())
+  inventoryId      Int
+  quantityBefore   Int
+  quantityChange   Int
+  quantityAfter    Int
+  reason           String
+  note             String?
+  adjustedByUserId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  inventory        Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+}
+
+model PurchaseOrder {
+  id           Int                   @id @default(autoincrement())
+  poCode       String                @unique
+  orderDate    DateTime              @default(now())
+  expectedDate DateTime?
+  receivedDate DateTime?
+  status       PurchaseOrderStatus   @default(Draft)
+  totalCost    Decimal               @default(0) @db.Decimal(18, 2)
+  note         String?
+  supplierId   Int
+  storeId      Int
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  supplier     Supplier              @relation(fields: [supplierId], references: [id])
+  store        Store                 @relation(fields: [storeId], references: [id])
+  details      PurchaseOrderDetail[]
+}
+
+model PurchaseOrderDetail {
+  id               Int           @id @default(autoincrement())
+  purchaseOrderId  Int
+  productSkuId     Int
+  quantityOrdered  Int
+  quantityReceived Int           @default(0)
+  unitCost         Decimal       @db.Decimal(18, 2)
+  subtotal         Decimal       @db.Decimal(18, 2)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  purchaseOrder    PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productSku       ProductSku    @relation(fields: [productSkuId], references: [id])
+}
+
+model ReturnRequest {
+  id           Int                 @id @default(autoincrement())
+  orderId      Int
+  reason       String
+  status       ReturnRequestStatus @default(Pending)
+  refundAmount Decimal             @default(0) @db.Decimal(18, 2)
+  adminNote    String?
+  processedAt  DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  order        Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model UserAddress {
+  id          Int      @id @default(autoincrement())
+  userId      String
+  fullName    String
+  phoneNumber String
+  addressLine String
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  actionUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Campaign {
+  id                  Int       @id @default(autoincrement())
+  name                String
+  description         String?
+  startDate           DateTime
+  endDate             DateTime
+  targetSegment       String?
+  voucherId           Int?
+  notificationTitle   String?
+  notificationMessage String?
+  isSent              Boolean   @default(false)
+  sentAt              DateTime?
+  recipientCount      Int       @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  voucher             Voucher?  @relation(fields: [voucherId], references: [id])
+}
+
+model WishlistItem {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  productId Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model ProductReview {
+  id         Int      @id @default(autoincrement())
+  productId  Int
+  userId     String
+  rating     Int
+  comment    String?
+  isApproved Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Banner {
+  id           Int      @id @default(autoincrement())
+  title        String
+  subTitle     String?
+  imageUrl     String?
+  linkUrl      String?
+  position     String?
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Department {
+  id          Int        @id @default(autoincrement())
+  name        String
+  description String?
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  employees   Employee[]
+}
+
+model Employee {
+  id                Int            @id @default(autoincrement())
+  fullName          String
+  phone             String?
+  email             String?        @unique
+  position          String?
+  hireDate          DateTime       @default(now())
+  isActive          Boolean        @default(true)
+  baseSalaryPerHour Decimal        @default(0) @db.Decimal(18, 2)
+  bankName          String?
+  userId            String?
+  departmentId      Int?
+  storeId           Int?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  department        Department?    @relation(fields: [departmentId], references: [id])
+  store             Store?         @relation(fields: [storeId], references: [id])
+  attendances       Attendance[]
+  payrolls          Payroll[]
+  schedules         Schedule[]
+  leaveRequests     LeaveRequest[]
+  kpiReviews        KpiReview[]
+}
+
+model Attendance {
+  id         Int              @id @default(autoincrement())
+  employeeId Int
+  date       DateTime
+  checkIn    String?
+  checkOut   String?
+  totalHours Decimal          @default(0) @db.Decimal(8, 2)
+  status     AttendanceStatus @default(Present)
+  note       String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model Payroll {
+  id               Int           @id @default(autoincrement())
+  employeeId       Int
+  month            Int
+  year             Int
+  totalHoursWorked Decimal       @default(0) @db.Decimal(8, 2)
+  baseHourlyRate   Decimal       @default(0) @db.Decimal(18, 2)
+  totalBaseSalary  Decimal       @default(0) @db.Decimal(18, 2)
+  totalAdditions   Decimal       @default(0) @db.Decimal(18, 2)
+  totalDeductions  Decimal       @default(0) @db.Decimal(18, 2)
+  netSalary        Decimal       @default(0) @db.Decimal(18, 2)
+  status           PayrollStatus @default(Draft)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  employee         Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model KpiReview {
+  id            Int      @id @default(autoincrement())
+  employeeId    Int
+  month         Int
+  year          Int
+  salesScore    Decimal  @default(0) @db.Decimal(8, 2)
+  attitudeScore Decimal  @default(0) @db.Decimal(8, 2)
+  teamworkScore Decimal  @default(0) @db.Decimal(8, 2)
+  totalScore    Decimal  @default(0) @db.Decimal(8, 2)
+  rank          KpiRank  @default(C)
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model Shift {
+  id        Int        @id @default(autoincrement())
+  name      String
+  startTime String
+  endTime   String
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  schedules Schedule[]
+}
+
+model Schedule {
+  id         Int            @id @default(autoincrement())
+  employeeId Int
+  shiftId    Int
+  date       DateTime
+  status     ScheduleStatus @default(Scheduled)
+  note       String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  employee   Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shift      Shift          @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+}
+
+model LeaveRequest {
+  id         Int         @id @default(autoincrement())
+  employeeId Int
+  startDate  DateTime
+  endDate    DateTime
+  type       LeaveType   @default(Annual)
+  status     LeaveStatus @default(Pending)
+  reason     String?
+  adminNote  String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     String?
+  action     String
+  entityName String
+  entityId   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+}
+
+model PaymentEvent {
+  id            Int       @id @default(autoincrement())
+  provider      String
+  transactionId String
+  orderCode     String?
+  payloadHash   String?
+  isSuccessful  Boolean   @default(false)
+  processedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([provider, transactionId])
+}

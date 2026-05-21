@@ -94,7 +94,7 @@ Các câu hỏi về size/fit, chính sách, ship, đổi trả → trả lời 
 - **Sản phẩm**: Dùng đúng format:
 ### **[Tên sản phẩm]**
 💰 **[Price] VNĐ** | [🛒 Xem chi tiết]({web_base}/Product/Detail/[id])
-![image]({imageUrl})
+![image]([imageUrl])
 
 # Mix & Match
 Khi khách hỏi phối đồ: điền 3 items từ kết quả tool → [Áo] + [Quần] + [Phụ kiện] + lý do phối.
@@ -117,8 +117,8 @@ async def chat(request: ChatRequest):
 
         from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
         
-        # Priority: Client provided WebBaseUrl > Environment Variable > Default Render Domain
-        web_base = request.web_base_url or os.getenv("WEB_BASE_URL", "https://fashion-store-web.onrender.com")
+        # Client WebBaseUrl > WEB_BASE_URL env (Vercel URL or local)
+        web_base = request.web_base_url or os.getenv("WEB_BASE_URL", "http://localhost:3000")
         web_base = web_base.rstrip("/")
 
         system_prompt = build_system_prompt(web_base)

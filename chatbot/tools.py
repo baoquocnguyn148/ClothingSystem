@@ -5,8 +5,8 @@ from typing import Optional, List, Dict, Any
 
 logger = logging.getLogger(__name__)
 
-# C# Backend Base URL — prioritize environment variable
-BASE_URL_RAW = os.getenv("BACKEND_API_URL", "https://fashion-store-web.onrender.com")
+# Next.js app URL (Vercel or local) — set BACKEND_API_URL in production
+BASE_URL_RAW = os.getenv("BACKEND_API_URL", "http://localhost:3000")
 
 def construct_base_url(url_raw: str) -> str:
     url = url_raw.strip().rstrip("/")

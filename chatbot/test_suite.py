@@ -5,7 +5,7 @@ import os
 
 # Configuration
 CHATBOT_URL = "http://localhost:8000/chat"
-WEB_BASE_URL = "https://localhost:7290"
+WEB_BASE_URL = os.getenv("WEB_BASE_URL", "http://localhost:3000")
 
 test_cases = [
     {

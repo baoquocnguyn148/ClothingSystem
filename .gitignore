@@ -45,7 +45,19 @@ Thumbs.db
 
 # Secrets
 .env
+.env.*
+!.env.example
 chatbot/.env
 **/bin/
 **/obj/
 **/publish/
+
+# Node.js / Next.js
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+dist/
+**/dist/
+.turbo/
+*.tsbuildinfo

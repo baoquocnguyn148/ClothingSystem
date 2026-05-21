@@ -4,7 +4,7 @@ from langgraph.prebuilt import create_react_agent
 import os
 import tools as api_tools
 
-# Groq API Configuration (set via Render environment variables)
+# Groq API Configuration (set GROQ_API_KEY in your host env)
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 # Force a stable, high-limit model for free tier
 # Use a more capable model for reliable tool calling
